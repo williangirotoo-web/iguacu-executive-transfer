@@ -222,6 +222,7 @@ async function enviarAviso(env, assunto, texto) {
 
 const brl = (v) => "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dataBr = (d) => d.split("-").reverse().join("/");
+const diaSemana = (d) => ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][new Date(d + "T12:00:00Z").getUTCDay()] || "";
 /* "4 malas grandes · 1 de bordo · 2 mochilas" (itens antigos só têm malas grandes) */
 function bagagensTxt(it) {
   const p = [`${Number(it.malas) || 0} mala(s) grande(s)`];
@@ -246,7 +247,7 @@ function resumoTexto(p, itens, comLinks, origem) {
     const c = CATEGORIAS[it.categoria];
     linhas.push(`${i + 1}) ${it.servico_nome}`);
     linhas.push(`   Categoria: ${c ? c.nome.pt : it.categoria}`);
-    linhas.push(`   Data: ${dataBr(it.data)} às ${it.hora}` + (it.sentido && servico(it.servico_id)?.sentido ? ` (${it.sentido === "saida" ? "saída: hotel → aeroporto" : "chegada: aeroporto → hotel"})` : ""));
+    linhas.push(`   Data: ${diaSemana(it.data)}, ${dataBr(it.data)} às ${it.hora}` + (it.sentido && servico(it.servico_id)?.sentido ? ` (${it.sentido === "saida" ? "saída: hotel → aeroporto" : "chegada: aeroporto → hotel"})` : ""));
     if (it.voo) linhas.push(`   Voo: ${it.voo}`);
     if (it.origem) linhas.push(`   Buscar em: ${it.origem}`);
     if (it.destino) linhas.push(`   Levar para: ${it.destino}`);
@@ -1323,6 +1324,43 @@ async function admin(req, env, url) {
           "Corrida oferecida a " + (mot.empresa || mot.responsavel) + " (" + mot.codigo + "): " + item.servico_nome + " " + item.data + " " + item.hora + (repasse != null ? " · repasse R$ " + repasse.toLocaleString("pt-BR") : "")),
       ]);
       return json({ ok: true, link: url.origin + "/motorista/", telefone: mot.telefone, nome: mot.responsavel });
+    }
+    // corrigir data, horário, voo ou endereços de um serviço (ex.: cliente trocou dia e mês na reserva)
+    if (req.method === "POST" && partes[2] === "item") {
+      let b; try { b = await lerJson(req, 4000); } catch { return erro("json_invalido"); }
+      const it = await env.DB.prepare("SELECT * FROM itens WHERE id = ? AND pedido_id = ?").bind(+b.item_id || 0, p.id).first();
+      if (!it) return erro("nao_encontrado", 404);
+      const data = String(b.data || ""), hora = String(b.hora || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora)) return erro("data_hora");
+      const ini = Date.parse(data + "T" + hora + ":00" + CONFIG.fuso);
+      if (!Number.isFinite(ini)) return erro("data_hora");
+      const txt = (v, n) => { const x = String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n); return x || null; };
+      const voo = b.voo !== undefined ? txt(b.voo, 40) : it.voo;
+      const origem = b.origem !== undefined ? txt(b.origem, 300) : it.origem;
+      const destino = b.destino !== undefined ? txt(b.destino, 300) : it.destino;
+      const mud = [];
+      if (data !== it.data || hora !== it.hora) mud.push(`data ${dataBr(it.data)} ${it.hora} → ${dataBr(data)} ${hora}`);
+      if ((voo || "") !== (it.voo || "")) mud.push(`voo ${it.voo || "—"} → ${voo || "—"}`);
+      if ((origem || "") !== (it.origem || "")) mud.push(`buscar em: ${origem || "—"}`);
+      if ((destino || "") !== (it.destino || "")) mud.push(`levar para: ${destino || "—"}`);
+      if (!mud.length) return json({ ok: true, sem_mudanca: true });
+      const iniIso = new Date(ini).toISOString(), now = agoraIso();
+      const stmts = [
+        env.DB.prepare("UPDATE itens SET data = ?, hora = ?, inicio_utc = ?, voo = ?, origem = ?, destino = ? WHERE id = ?").bind(data, hora, iniIso, voo, origem, destino, it.id),
+        env.DB.prepare("UPDATE pedidos SET atualizado_em = ? WHERE id = ?").bind(now, p.id),
+        env.DB.prepare("INSERT INTO eventos (pedido_id, em, tipo, autor, texto) VALUES (?,?,?,?,?)").bind(p.id, now, "nota", user.email, "Serviço alterado (" + it.servico_nome + "): " + mud.join("; ")),
+      ];
+      const delta = ini - Date.parse(it.inicio_utc);
+      if (delta) {
+        try {
+          const sv = await env.DB.prepare("SELECT id, fim_previsto_utc FROM servicos WHERE item_id = ?").bind(it.id).first();
+          if (sv) stmts.push(env.DB.prepare("UPDATE servicos SET inicio_utc = ?, fim_previsto_utc = ?, atualizado_em = ? WHERE id = ?")
+            .bind(iniIso, sv.fim_previsto_utc ? new Date(Date.parse(sv.fim_previsto_utc) + delta).toISOString() : null, now, sv.id));
+        } catch (e) { /* tabela de operação ainda não criada */ }
+      }
+      await env.DB.batch(stmts);
+      const mot = await env.DB.prepare("SELECT 1 FROM corridas WHERE item_id = ? AND status IN ('aceita', 'ofertada') LIMIT 1").bind(it.id).first();
+      return json({ ok: true, avisar_motorista: !!mot });
     }
     if (req.method === "POST" && partes[2] === "nota") {
       let b; try { b = await lerJson(req, 4000); } catch { return erro("json_invalido"); }

@@ -52,7 +52,7 @@
       e_malas: "Até {max} malas grandes", e_sob_consulta: "Sob consulta", e_cadeirinha_categoria: "Cadeirinha só do Executivo para cima",
       e_pet_consulta: "Pet: consulte pelo WhatsApp", e_data_hora: "Escolha data e horário", e_categoria_nao_atende: "Indisponível",
       e_horas: "De {min} a {max} horas", e_dias: "Até {max} diárias", e_horas_extras: "Até {max} horas extras", e_data_longe: "Data muito distante",
-      e_campos: "Preencha os campos obrigatórios.", e_cat: "Escolha a categoria do veículo.", e_nome: "Informe seu nome completo.",
+      e_campos: "Preencha os campos obrigatórios.", dlHoje: "hoje", dlAmanha: "amanhã", dlDias: "daqui a {n} dias", dlConfira: "Confira a data:", e_cat: "Escolha a categoria do veículo.", e_nome: "Informe seu nome completo.",
       e_email: "Informe um e-mail válido.", e_telefone: "Informe um WhatsApp válido.", e_consentimento: "É preciso aceitar os termos.",
       e_verificacao: "Não conseguimos confirmar que você não é um robô. Tente de novo.", e_muitas_tentativas: "Muitos pedidos em pouco tempo. Aguarde alguns minutos.",
       e_item_invalido: "Um dos serviços ficou inválido ({m}). Remova e adicione de novo.", e_rede: "Falha de conexão. Tente de novo.",
@@ -104,7 +104,7 @@
       e_malas: "Up to {max} large suitcases", e_sob_consulta: "On request", e_cadeirinha_categoria: "Car seats from Executive upwards",
       e_pet_consulta: "Pets: ask us on WhatsApp", e_data_hora: "Choose date and time", e_categoria_nao_atende: "Not available",
       e_horas: "{min} to {max} hours", e_dias: "Up to {max} days", e_horas_extras: "Up to {max} extra hours", e_data_longe: "Date too far ahead",
-      e_campos: "Please fill in the required fields.", e_cat: "Please choose a vehicle category.", e_nome: "Please enter your full name.",
+      e_campos: "Please fill in the required fields.", dlHoje: "today", dlAmanha: "tomorrow", dlDias: "in {n} days", dlConfira: "Please check the date:", e_cat: "Please choose a vehicle category.", e_nome: "Please enter your full name.",
       e_email: "Please enter a valid email.", e_telefone: "Please enter a valid WhatsApp number.", e_consentimento: "Please accept the terms.",
       e_verificacao: "We couldn't verify you're not a robot. Please try again.", e_muitas_tentativas: "Too many requests. Please wait a few minutes.",
       e_item_invalido: "One of the services is no longer valid ({m}). Remove it and add it again.", e_rede: "Connection error. Please try again.",
@@ -156,7 +156,7 @@
       e_malas: "Hasta {max} valijas grandes", e_sob_consulta: "A consultar", e_cadeirinha_categoria: "Sillas desde Ejecutivo",
       e_pet_consulta: "Mascotas: consulte por WhatsApp", e_data_hora: "Elija fecha y horario", e_categoria_nao_atende: "No disponible",
       e_horas: "De {min} a {max} horas", e_dias: "Hasta {max} días", e_horas_extras: "Hasta {max} horas extra", e_data_longe: "Fecha muy lejana",
-      e_campos: "Complete los campos obligatorios.", e_cat: "Elija la categoría del vehículo.", e_nome: "Ingrese su nombre completo.",
+      e_campos: "Complete los campos obligatorios.", dlHoje: "hoy", dlAmanha: "mañana", dlDias: "en {n} días", dlConfira: "Verifique la fecha:", e_cat: "Elija la categoría del vehículo.", e_nome: "Ingrese su nombre completo.",
       e_email: "Ingrese un email válido.", e_telefone: "Ingrese un WhatsApp válido.", e_consentimento: "Debe aceptar los términos.",
       e_verificacao: "No pudimos verificar que no es un robot. Intente de nuevo.", e_muitas_tentativas: "Demasiados pedidos. Espere unos minutos.",
       e_item_invalido: "Uno de los servicios ya no es válido ({m}). Quítelo y agréguelo de nuevo.", e_rede: "Error de conexión. Intente de nuevo.",
@@ -438,7 +438,7 @@
     // no computador: formulário à esquerda e escolha do carro à direita (no celular fica tudo em uma coluna)
     f += '<div class="r-mgrid"><div class="r-mcol">' + step(1, "stQuando");
     if (s.sentido) f += field(t("sentido"), '<select name="sentido"><option value="chegada">' + esc(s.fixo ? t("chegadaF", { d: L(s.fixo) }) : t("chegada")) + '</option><option value="saida"' + (cur.sentido === "saida" ? " selected" : "") + '>' + esc(s.fixo ? t("saidaF", { d: L(s.fixo) }) : t("saida")) + "</option></select>");
-    f += '<div class="r-row">' + field(t("data") + " *", '<input type="date" name="data" min="' + hoje() + '"' + (cur.data ? ' value="' + esc(cur.data) + '"' : "") + ' required>') +
+    f += '<div class="r-row">' + field(t("data") + " *", '<input type="date" name="data" min="' + hoje() + '"' + (cur.data ? ' value="' + esc(cur.data) + '"' : "") + ' required>' + dlTag("data")) +
       field((s.voo ? t("horaVoo") : t("hora")) + " *", '<input type="time" name="hora" required' + (cur.hora ? ' value="' + esc(cur.hora) + '"' : "") + '>') + "</div>";
     if (s.voo) f += field(t("voo"), '<input name="voo" placeholder="G3 1234" maxlength="20"' + (cur.voo ? ' value="' + esc(cur.voo) + '"' : "") + '>');
     f += "</section>" + step(2, "stOnde");
@@ -446,7 +446,7 @@
       var pk = cfg.porKm;
       f += acField("de", t("kmDe") + " *") + acField("para", t("kmPara") + " *") +
         '<label class="r-chk"><input type="checkbox" name="idaVolta"' + (cur.idaVolta ? " checked" : "") + "> <span>" + esc(t("kmIdaVolta", { h: pk.idaVoltaEsperaHoras })) + "</span></label>" +
-        '<div class="r-volta" id="r-volta"' + (cur.idaVolta ? "" : " hidden") + '><div class="r-row">' + field(t("kmDataVolta") + " *", '<input type="date" name="dataVolta" min="' + hoje() + '"' + (cur.dataVolta ? ' value="' + esc(cur.dataVolta) + '"' : "") + ">") +
+        '<div class="r-volta" id="r-volta"' + (cur.idaVolta ? "" : " hidden") + '><div class="r-row">' + field(t("kmDataVolta") + " *", '<input type="date" name="dataVolta" min="' + hoje() + '"' + (cur.dataVolta ? ' value="' + esc(cur.dataVolta) + '"' : "") + ">" + dlTag("dataVolta")) +
         field(t("kmHoraVolta") + " *", '<input type="time" name="horaVolta"' + (cur.horaVolta ? ' value="' + esc(cur.horaVolta) + '"' : "") + ">") + '</div><p class="r-sm">' + esc(t("kmVoltaDica", { h: pk.idaVoltaEsperaHoras })) + "</p></div>" +
         '<div class="r-kminfo" id="r-kminfo" aria-live="polite"></div>' +
         '<p class="r-note">' + esc(t("kmRegras", { a: pk.acrescimoAcimaKm, p: pk.acrescimoPct })) + "</p>";
@@ -478,7 +478,7 @@
     f += '<ul class="r-info">' + info.map(function (x) { return "<li>" + ok + "<span>" + x + "</span></li>"; }).join("") + "</ul></div></div>";
     f += '<div class="r-foot"><div class="r-foot-p"><small id="r-foot-l">' + esc(t("footSel")) + '</small><b id="r-foot-v"></b></div><p class="r-err" id="r-merr" role="alert"></p>' +
       '<div class="r-actions"><button type="button" class="r-btn r-ghost" data-close>' + esc(t("cancelar")) + '</button><button type="submit" class="r-btn">' + esc(t("add")) + "</button></div></div>";
-    m.innerHTML = f;
+    m.innerHTML = f; dlAtualiza(m);
     renderCats(); requestQuotes(); mostrarAvisoMalas();
   }
   /* ---------- busca de lugares (viagem por km) ---------- */
@@ -620,6 +620,7 @@
       if (dv && cur.data) dv.min = cur.data;
     }
     var r = fm.querySelector('[name="categoria"]:checked'); cur.categoria = r ? r.value : cur.categoria;
+    dlAtualiza(fm);
   }
   function requestQuotes() {
     clearTimeout(qTimer);
@@ -648,14 +649,32 @@
   /* ---------- carrinho ---------- */
   function saveCart() { store.set("cart2", S.cart); var bx = $("#r-sharebox"); if (bx) bx.hidden = true; renderCart(); }
   function fmtDate(d) { var p = String(d).split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
+  /* data por extenso, com dia da semana e mês escrito, para o cliente não trocar dia e mês (ex.: 11/02 virar 11/12) */
+  function locale() { return S.lang === "pt" ? "pt-BR" : S.lang; }
+  function dataLonga(d, curta) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return "";
+    try { return new Intl.DateTimeFormat(locale(), curta ? { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } : { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z")); }
+    catch (e) { return fmtDate(d); }
+  }
+  function diasAte(d) { return Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(hoje() + "T12:00:00Z")) / 864e5); }
+  function dlTag(n) { return '<small class="r-dl" data-dl="' + n + '"></small>'; }
+  function dlAtualiza(fm) {
+    (fm || document).querySelectorAll("[data-dl]").forEach(function (el) {
+      var d = cur && cur[el.dataset.dl], n = d ? diasAte(d) : NaN;
+      if (!d || !isFinite(n) || n < 0) { el.textContent = ""; el.className = "r-dl"; return; }
+      var rel = n === 0 ? t("dlHoje") : n === 1 ? t("dlAmanha") : t("dlDias").replace("{n}", n);
+      el.textContent = (n <= 7 ? t("dlConfira") + " " : "") + dataLonga(d) + " · " + rel;
+      el.className = "r-dl" + (n <= 7 ? " perto" : "");
+    });
+  }
   function itemDesc(it) {
-    var s = svc(it.servico), c = CAT.categorias[it.categoria], parts = [L(c.nome) + " · " + fmtDate(it.data) + " " + it.hora];
+    var s = svc(it.servico), c = CAT.categorias[it.categoria], parts = [L(c.nome) + " · " + dataLonga(it.data, true) + " " + it.hora];
     if (s.sentido) parts.push(t(it.sentido));
     if (it.voo) parts.push(t("voo") + ": " + it.voo);
     if (it.origem) parts.push(t("origem").replace(/ \(.*\)/, "") + ": " + it.origem);
     if (it.destino) parts.push(t("destino") + ": " + it.destino);
     if (it.obs) parts.push(t("obsItem").replace(/ \(.*\)/, "") + ": " + it.obs);
-    if (it.idaVolta && it.dataVolta) parts.push(t("voltaTxt") + ": " + fmtDate(it.dataVolta) + " " + it.horaVolta);
+    if (it.idaVolta && it.dataVolta) parts.push(t("voltaTxt") + ": " + dataLonga(it.dataVolta, true) + " " + it.horaVolta);
     parts.push(t("pax") + ": " + it.pax + " · " + t("bagagens") + ": " + bagTxt(it));
     return parts;
   }

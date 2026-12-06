@@ -16,6 +16,15 @@
     return d.toISOString().slice(8, 10) + "/" + d.toISOString().slice(5, 7) + " " + d.toISOString().slice(11, 16);
   }
   function dataBr(d) { return String(d).split("-").reverse().join("/"); }
+  var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  function diaSem(d) { return SEM[new Date(String(d) + "T12:00:00Z").getUTCDay()] || ""; }
+  // data da viagem na lista: dia da semana e ano, para não confundir 11/02 com 11/12
+  function quandoViagem(iso) {
+    if (!iso) return "";
+    var d = new Date(new Date(iso).getTime() - 3 * 3600e3), s = d.toISOString();
+    return SEM[d.getUTCDay()] + " " + s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(2, 4) + " " + s.slice(11, 16);
+  }
+  function diasAte(d) { var hj = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); return Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(hj + "T12:00:00Z")) / 864e5); }
   function api(path, body) {
     return fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" } : { credentials: "same-origin" })
       .then(function (r) { if (r.status === 401) throw new Error("401"); return r.json(); });
@@ -46,7 +55,7 @@
         // vários trechos: mostra o primeiro e quantos mais (o resumo completo fica no detalhe do pedido)
         var partes = String(x.servicos || "").split(" + ").filter(Boolean), resumo = partes[0] || "";
         if (partes.length > 1) resumo += " + " + (partes.length - 1) + " trecho" + (partes.length > 2 ? "s" : "");
-        return '<div class="row" data-cod="' + esc(x.codigo) + '"><div class="when"><b>' + esc(quando(x.primeiro_inicio)) + "</b><small>" + esc(x.codigo) + "</small></div>" +
+        return '<div class="row" data-cod="' + esc(x.codigo) + '"><div class="when"><b>' + esc(quandoViagem(x.primeiro_inicio)) + "</b><small>" + esc(x.codigo) + "</small></div>" +
           "<div><b>" + esc(x.nome) + '</b><div class="svc" title="' + esc(x.servicos) + '">' + (x.parceiro ? "Parceiro: " + esc(x.parceiro) + " · " : "") + esc(resumo) + '</div></div><div class="tel">' + esc(x.telefone) + '</div><div class="val"><b>' + brl(x.total) + '</b></div><div class="stc">' + badge(x.status) + "</div></div>";
       }).join("");
     }).catch(function (e) { if (e.message === "401") semAcesso(); else $("#rows").innerHTML = '<p class="msg">Erro ao carregar. Tente de novo.</p>'; });
@@ -123,13 +132,13 @@
         '</select></p><p><input id="notaSt" placeholder="Observação (opcional)" style="width:100%"></p><p><button class="btn" id="salvarSt" type="button">Salvar status</button></p></div></div>';
       h += "<h3>Serviços</h3>" + r.itens.map(function (it) {
         return '<div class="item"><b>' + esc(it.servico_nome) + " — " + esc(CATS[it.categoria] || it.categoria) + '</b><div class="kv">' +
-          "<span>Data e hora</span><span>" + esc(dataBr(it.data)) + " às " + esc(it.hora) + (it.sentido ? " (" + (it.sentido === "saida" ? "saída: hotel → aeroporto" : "chegada: aeroporto → hotel") + ")" : "") + "</span>" +
+          "<span>Data e hora</span><span><b>" + esc(diaSem(it.data)) + ", " + esc(dataBr(it.data)) + "</b> às " + esc(it.hora) + (function (n) { return n >= 0 && n <= 7 ? ' <b style="color:#ffb74d">(' + (n === 0 ? "hoje" : n === 1 ? "amanhã" : "daqui a " + n + " dias") + ")</b>" : ""; })(diasAte(it.data)) + (it.sentido ? " (" + (it.sentido === "saida" ? "saída: hotel → aeroporto" : "chegada: aeroporto → hotel") + ")" : "") + "</span>" +
           (it.voo ? "<span>Voo</span><span>" + esc(it.voo) + "</span>" : "") + "<span>Buscar em</span><span>" + esc(it.origem) + "</span>" +
           (it.destino ? "<span>Levar para</span><span>" + esc(it.destino) + "</span>" : "") +
           "<span>Passageiros / bagagens</span><span>" + esc(it.pax) + " / " + esc(it.malas) + " grande(s)" + (it.malas_bordo ? " · " + esc(it.malas_bordo) + " de bordo" : "") + (it.mochilas ? " · " + esc(it.mochilas) + " mochila(s)" : "") + (it.malas > ({ luxo: 4, van: 15, sete: it.pax > 4 ? 3 : 5 }[it.categoria] || 3) ? ' <b style="color:#ff8a80">⚠ acima do porta-malas</b>' : "") + (it.cadeirinhas ? " · " + it.cadeirinhas + " cadeirinha(s)" : "") + (it.pet ? " · com pet" : "") + "</span>" +
           (it.obs ? "<span>Obs. do cliente</span><span>" + esc(it.obs) + "</span>" : "") + (it.horas_extras ? "<span>Horas extras</span><span>" + esc(it.horas_extras) + "</span>" : "") + (it.horas ? "<span>Horas</span><span>" + esc(it.horas) + "</span>" : "") +
           (it.dias ? "<span>Diárias</span><span>" + esc(it.dias) + "</span>" : "") + (it.data_especial ? "<span>Data especial</span><span>sim (+5%)</span>" : "") +
-          "<span>Valor</span><span><b>" + brl(it.valor) + "</b> · " + (it.modo === "total" ? "100% na reserva" : "sinal: " + brl(it.valor_agora)) + "</span></div>" + blocoMotorista(it, r.corridas || [], mots, p) + "</div>";
+          "<span>Valor</span><span><b>" + brl(it.valor) + "</b> · " + (it.modo === "total" ? "100% na reserva" : "sinal: " + brl(it.valor_agora)) + "</span></div>" + blocoEditar(it) + blocoMotorista(it, r.corridas || [], mots, p) + "</div>";
       }).join("");
       h += blocoPagamento(r);
       h += '<h3>Histórico</h3>' + r.eventos.map(function (e) {
@@ -172,6 +181,21 @@
           });
         };
       });
+      d.querySelectorAll("[data-editar]").forEach(function (b) {
+        b.onclick = function () {
+          var id = b.dataset.editar, q = function (k) { return d.querySelector('[data-ed="' + id + '"][name="' + k + '"]'); }, res = d.querySelector('[data-ed-res="' + id + '"]');
+          var it = r.itens.filter(function (x) { return String(x.id) === id; })[0], nd = q("data").value, nh = q("hora").value;
+          if (!nd || !nh) { res.innerHTML = '<p class="msg">Preencha data e horário.</p>'; return; }
+          if ((nd !== it.data || nh !== it.hora) && !confirm("Mudar " + it.servico_nome + "\nde " + diaSem(it.data) + ", " + dataBr(it.data) + " às " + it.hora + "\npara " + diaSem(nd) + ", " + dataBr(nd) + " às " + nh + "?")) return;
+          b.disabled = true;
+          api("/api/admin/pedidos/" + p.codigo + "/item", { item_id: +id, data: nd, hora: nh, voo: q("voo").value, origem: q("origem").value, destino: q("destino").value }).then(function (x) {
+            b.disabled = false;
+            if (!x.ok) { res.innerHTML = '<p class="msg">' + esc({ data_hora: "Data ou horário inválido." }[x.erro] || "Erro: " + x.erro) + "</p>"; return; }
+            if (x.avisar_motorista) alert("Alterado. Esse serviço já foi passado a um motorista: avise ele da mudança.");
+            abrir(p.codigo);
+          });
+        };
+      });
       d.querySelectorAll("[data-cancelar]").forEach(function (b) {
         b.onclick = function () {
           if (!confirm("Retirar esta corrida do motorista?")) return;
@@ -183,6 +207,14 @@
         api("/api/admin/pedidos/" + p.codigo + "/nota", { texto: v }).then(function () { abrir(p.codigo); });
       };
     }).catch(function (e) { if (e.message === "401") semAcesso(); });
+  }
+  function blocoEditar(it) {
+    var id = esc(it.id), inp = function (k, tipo, v, ph) { return '<input data-ed="' + id + '" name="' + k + '" type="' + tipo + '" value="' + esc(v || "") + '"' + (ph ? ' placeholder="' + ph + '"' : "") + ' style="width:100%">'; };
+    return '<details class="ed" style="margin:10px 0"><summary style="cursor:pointer;color:var(--gold)">Editar data, horário, voo ou endereço</summary><div class="kv" style="margin-top:8px">' +
+      "<span>Data</span><span>" + inp("data", "date", it.data) + "</span><span>Horário</span><span>" + inp("hora", "time", it.hora) + "</span>" +
+      "<span>Voo</span><span>" + inp("voo", "text", it.voo, "opcional") + "</span><span>Buscar em</span><span>" + inp("origem", "text", it.origem) + "</span>" +
+      "<span>Levar para</span><span>" + inp("destino", "text", it.destino) + "</span></div>" +
+      '<p><button class="btn" type="button" data-editar="' + id + '">Salvar alteração</button> <small style="color:var(--mut)">O valor não muda. A alteração fica registrada no histórico.</small></p><div data-ed-res="' + id + '"></div></details>';
   }
   function alertMsg(m) { $("#rows").insertAdjacentHTML("afterbegin", '<p class="msg">' + esc(m) + "</p>"); }
   function fechar() { $("#detalhe").hidden = true; $("#lista").hidden = false; carregar(); }

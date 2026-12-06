@@ -324,7 +324,11 @@ function proximaPergunta(f, T, e) {
   if (q.length < 2 && (f.includes("local") || f.includes("localDestino"))) q.push(f.includes("localDestino") ? T.localDestino : T.local);
   return q.join(" ");
 }
-function dataBr(d, lang) { const [a, m, dd] = d.split("-"); return lang === "en" ? `${m}/${dd}` : `${dd}/${m}`; }
+// mês escrito por extenso (11 de dez. / Dec 11), para ninguém confundir dia e mês
+function dataBr(d, lang) {
+  try { return new Intl.DateTimeFormat(lang === "pt" ? "pt-BR" : lang || "pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z")); }
+  catch (e) { const [a, m, dd] = d.split("-"); return lang === "en" ? `${m}/${dd}/${a}` : `${dd}/${m}/${a}`; }
+}
 function resumo(e, lang, T) {
   const svc = servico(e.servico); if (!svc) return "";
   const p = [svc.nome[lang] || svc.nome.pt];
