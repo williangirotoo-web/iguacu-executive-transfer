@@ -121,6 +121,8 @@ async function prepararBanco(env) {
   if (!colsItens.includes("obs")) await env.DB.prepare("ALTER TABLE itens ADD COLUMN obs TEXT").run();
   if (!cols.includes("contato")) await env.DB.prepare("ALTER TABLE pedidos ADD COLUMN contato TEXT").run();
   if (!cols.includes("taxa_pagamento")) await env.DB.prepare("ALTER TABLE pedidos ADD COLUMN taxa_pagamento REAL").run();
+  // pagamento combinado para o dia do serviço (dinheiro, Pix ou cartão na maquininha, direto ao motorista)
+  if (!cols.includes("pagar_no_dia")) await env.DB.prepare("ALTER TABLE pedidos ADD COLUMN pagar_no_dia TEXT").run();
   if (!colsItens.includes("malas_bordo")) await env.DB.prepare("ALTER TABLE itens ADD COLUMN malas_bordo INTEGER").run();
   if (!colsItens.includes("mochilas")) await env.DB.prepare("ALTER TABLE itens ADD COLUMN mochilas INTEGER").run();
   // cupom de influenciador/parceiro: a reserva com esse cupom gera comissão para o parceiro
@@ -1250,7 +1252,8 @@ async function admin(req, env, url) {
     // "Próximas viagens" só filtra a lista geral: com uma situação escolhida (Concluída, Cancelada...) ou buscando, mostra todas as datas
     const soProximos = per === "proximos" && !q && !(st && STATUS.includes(st));
     if (soProximos) { where.push("(SELECT MAX(inicio_utc) FROM itens i WHERE i.pedido_id = p.id) >= ?"); args.push(new Date(Date.now() - 12 * 3600e3).toISOString()); }
-    const sql = `SELECT p.id, p.codigo, p.status, p.criado_em, p.nome, p.telefone, p.email, p.total, p.valor_agora, p.idioma,
+    const sql = `SELECT p.id, p.codigo, p.status, p.criado_em, p.nome, p.telefone, p.email, p.total, p.valor_agora, p.idioma, p.pagar_no_dia,
+      (SELECT COALESCE(SUM(valor), 0) FROM pagamentos pg WHERE pg.pedido_id = p.id AND pg.status = 'pago') AS pago,
       (SELECT COALESCE(empresa, responsavel) FROM parceiros pa WHERE pa.id = p.parceiro_id) AS parceiro,
       (SELECT MIN(inicio_utc) FROM itens i WHERE i.pedido_id = p.id) AS primeiro_inicio,
       (SELECT COUNT(*) FROM itens i WHERE i.pedido_id = p.id) AS n_itens,
@@ -1324,6 +1327,50 @@ async function admin(req, env, url) {
           "Corrida oferecida a " + (mot.empresa || mot.responsavel) + " (" + mot.codigo + "): " + item.servico_nome + " " + item.data + " " + item.hora + (repasse != null ? " · repasse R$ " + repasse.toLocaleString("pt-BR") : "")),
       ]);
       return json({ ok: true, link: url.origin + "/motorista/", telefone: mot.telefone, nome: mot.responsavel });
+    }
+    // pagamento no dia: combinar a forma (dinheiro, Pix, cartão) e o valor final, ou registrar o que o motorista recebeu
+    if (req.method === "POST" && partes[2] === "no-dia") {
+      let b; try { b = await lerJson(req, 2000); } catch { return erro("json_invalido"); }
+      const FORMAS = { dinheiro: "dinheiro", pix: "Pix", cartao: "cartão na maquininha" };
+      const num = (v) => { const n = Number(String(v == null ? "" : v).replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
+      const now = agoraIso(), stmts = [];
+      if (b.acao === "combinar") {
+        const forma = FORMAS[b.forma] ? b.forma : null;
+        let total = p.total, txt = [];
+        if (b.total !== undefined && b.total !== "" && b.total !== null) {
+          total = num(b.total);
+          if (!(total >= 1 && total < 1e6)) return erro("valor");
+        }
+        if (total !== p.total) {
+          stmts.push(env.DB.prepare("UPDATE pedidos SET total = ?, valor_agora = MIN(valor_agora, ?), taxa_pagamento = NULL WHERE id = ?").bind(total, total, p.id));
+          const its = (await env.DB.prepare("SELECT id FROM itens WHERE pedido_id = ?").bind(p.id).all()).results;
+          if (its.length === 1) stmts.push(env.DB.prepare("UPDATE itens SET valor = ?, valor_agora = MIN(valor_agora, ?) WHERE id = ?").bind(total, total, its[0].id));
+          txt.push("valor total " + p.total.toFixed(2).replace(".", ",") + " → " + total.toFixed(2).replace(".", ","));
+        }
+        if ((forma || null) !== (p.pagar_no_dia || null)) txt.push(forma ? "pagamento no dia em " + FORMAS[forma] : "sem pagamento no dia");
+        if (!txt.length) return json({ ok: true, sem_mudanca: true });
+        stmts.push(env.DB.prepare("UPDATE pedidos SET pagar_no_dia = ?, atualizado_em = ? WHERE id = ?").bind(forma, now, p.id));
+        // combinou pagar no dia: a reserva deixa de esperar pagamento online
+        if (forma && ["solicitacao", "pagamento_pendente"].includes(p.status)) {
+          stmts.push(env.DB.prepare("UPDATE pedidos SET status = 'confirmada' WHERE id = ?").bind(p.id));
+          stmts.push(env.DB.prepare("INSERT INTO eventos (pedido_id, em, tipo, status_de, status_para, autor, texto) VALUES (?,?,?,?,?,?,?)").bind(p.id, now, "status", p.status, "confirmada", user.email, "Confirmada com pagamento no dia"));
+        }
+        stmts.push(env.DB.prepare("INSERT INTO eventos (pedido_id, em, tipo, autor, texto) VALUES (?,?,?,?,?)").bind(p.id, now, "pagamento", user.email, "Combinado: " + txt.join("; ")));
+        await env.DB.batch(stmts);
+        return json({ ok: true });
+      }
+      if (b.acao === "recebido") {
+        const valor = num(b.valor), metodo = FORMAS[b.metodo] ? b.metodo : "dinheiro";
+        const pagos = (await env.DB.prepare("SELECT COALESCE(SUM(valor), 0) AS v FROM pagamentos WHERE pedido_id = ? AND status = 'pago'").bind(p.id).first()).v;
+        if (!(valor >= 1 && valor <= Math.round((p.total - pagos) * 100) / 100 + 0.001)) return erro("valor", 400, { restante: Math.round((p.total - pagos) * 100) / 100 });
+        await env.DB.batch([
+          env.DB.prepare(`INSERT INTO pagamentos (pedido_id, provedor, order_nsu, descricao, valor, url, status, criado_em, autor, pago_em, valor_pago, metodo)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(p.id, "manual", "DIA-" + p.codigo + "-" + Date.now().toString(36), "Recebido no dia (" + FORMAS[metodo] + ")", valor, null, "pago", now, user.email, now, valor, metodo),
+          env.DB.prepare("INSERT INTO eventos (pedido_id, em, tipo, autor, texto) VALUES (?,?,?,?,?)").bind(p.id, now, "pagamento", user.email, "Recebido no dia: R$ " + valor.toFixed(2).replace(".", ",") + " em " + FORMAS[metodo]),
+        ]);
+        return json({ ok: true });
+      }
+      return erro("acao");
     }
     // corrigir data, horário, voo ou endereços de um serviço (ex.: cliente trocou dia e mês na reserva)
     if (req.method === "POST" && partes[2] === "item") {

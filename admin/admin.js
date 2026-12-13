@@ -56,7 +56,7 @@
         var partes = String(x.servicos || "").split(" + ").filter(Boolean), resumo = partes[0] || "";
         if (partes.length > 1) resumo += " + " + (partes.length - 1) + " trecho" + (partes.length > 2 ? "s" : "");
         return '<div class="row" data-cod="' + esc(x.codigo) + '"><div class="when"><b>' + esc(quandoViagem(x.primeiro_inicio)) + "</b><small>" + esc(x.codigo) + "</small></div>" +
-          "<div><b>" + esc(x.nome) + '</b><div class="svc" title="' + esc(x.servicos) + '">' + (x.parceiro ? "Parceiro: " + esc(x.parceiro) + " · " : "") + esc(resumo) + '</div></div><div class="tel">' + esc(x.telefone) + '</div><div class="val"><b>' + brl(x.total) + '</b></div><div class="stc">' + badge(x.status) + "</div></div>";
+          "<div><b>" + esc(x.nome) + '</b><div class="svc" title="' + esc(x.servicos) + '">' + (x.parceiro ? "Parceiro: " + esc(x.parceiro) + " · " : "") + esc(resumo) + '</div></div><div class="tel">' + esc(x.telefone) + '</div><div class="val"><b>' + brl(x.total) + '</b></div><div class="stc">' + badge(x.status) + tagNoDia(x) + "</div></div>";
       }).join("");
     }).catch(function (e) { if (e.message === "401") semAcesso(); else $("#rows").innerHTML = '<p class="msg">Erro ao carregar. Tente de novo.</p>'; });
   }
@@ -89,6 +89,25 @@
     return h + "</div>";
   }
   var PST = { aguardando: "Aguardando pagamento", pago: "Pago" };
+  var FORMAS_DIA = { dinheiro: "Dinheiro", pix: "Pix", cartao: "Cartão na maquininha" };
+  // etiqueta na lista: quanto o motorista ainda tem que receber no dia
+  function tagNoDia(x) {
+    if (!x.pagar_no_dia || x.status === "cancelada") return "";
+    var falta = Math.round((Number(x.total) - Number(x.pago || 0)) * 100) / 100;
+    return falta >= 1 ? '<div style="margin-top:4px"><span class="st" style="background:#2e7d32;color:#fff">' + esc(FORMAS_DIA[x.pagar_no_dia] || "") + " no dia · " + brl(falta) + "</span></div>" : "";
+  }
+  function blocoNoDia(r) {
+    var p = r.pedido, pago = (r.pagamentos || []).filter(function (x) { return x.status === "pago"; }).reduce(function (a, x) { return a + x.valor; }, 0);
+    var falta = Math.round((p.total - pago) * 100) / 100;
+    var h = "<h3>Pagamento no dia</h3>";
+    if (p.pagar_no_dia && falta >= 1) h += '<p class="tot" style="color:#81c784">Motorista recebe no dia: <b>' + brl(falta) + "</b> em " + esc((FORMAS_DIA[p.pagar_no_dia] || "").toLowerCase()) + "</p>";
+    else if (p.pagar_no_dia) h += '<p class="svc">Combinado: ' + esc(FORMAS_DIA[p.pagar_no_dia]) + " no dia · já está tudo pago.</p>";
+    h += '<div class="ofr"><select id="ndForma"><option value="">Não (pagamento online)</option>' + Object.keys(FORMAS_DIA).map(function (k) { return '<option value="' + k + '"' + (p.pagar_no_dia === k ? " selected" : "") + ">" + esc(FORMAS_DIA[k]) + " no dia</option>"; }).join("") +
+      '</select> <input id="ndTotal" inputmode="decimal" style="width:130px" value="' + esc(String(p.total).replace(".", ",")) + '" title="Valor total combinado"> <button class="btn mini" id="ndSalvar" type="button">Salvar combinado</button></div>' +
+      '<p class="svc">Escolha a forma combinada com o cliente e, se mudou, o valor total (ex.: sem a taxa do PayPal). A reserva passa para Confirmada.</p>';
+    if (falta >= 1 && p.status !== "cancelada") h += '<div class="ofr">Recebido no dia: <input id="ndValor" inputmode="decimal" style="width:120px" value="' + esc(String(falta).replace(".", ",")) + '"> <select id="ndMetodo">' + Object.keys(FORMAS_DIA).map(function (k) { return '<option value="' + k + '"' + ((p.pagar_no_dia || "dinheiro") === k ? " selected" : "") + ">" + esc(FORMAS_DIA[k]) + "</option>"; }).join("") + '</select> <button class="btn gh mini" id="ndReceber" type="button">Registrar recebido</button></div>';
+    return h + '<div id="ndRes"></div>';
+  }
   function blocoPagamento(r) {
     var p = r.pedido, pgs = r.pagamentos || [];
     var pago = pgs.filter(function (x) { return x.status === "pago"; }).reduce(function (a, x) { return a + x.valor; }, 0);
@@ -140,7 +159,7 @@
           (it.dias ? "<span>Diárias</span><span>" + esc(it.dias) + "</span>" : "") + (it.data_especial ? "<span>Data especial</span><span>sim (+5%)</span>" : "") +
           "<span>Valor</span><span><b>" + brl(it.valor) + "</b> · " + (it.modo === "total" ? "100% na reserva" : "sinal: " + brl(it.valor_agora)) + "</span></div>" + blocoEditar(it) + blocoMotorista(it, r.corridas || [], mots, p) + "</div>";
       }).join("");
-      h += blocoPagamento(r);
+      h += blocoNoDia(r) + blocoPagamento(r);
       h += '<h3>Histórico</h3>' + r.eventos.map(function (e) {
         return '<div class="ev"><b>' + esc(quando(e.em)) + "</b> · " + esc(e.autor || "") + " · " + (e.tipo === "status" ? esc(STATUS[e.status_de] || e.status_de) + " → " + esc(STATUS[e.status_para] || e.status_para) : esc(e.tipo === "criado" ? "Pedido criado" : e.tipo === "corrida" ? "Motorista" : e.tipo === "pagamento" ? "Pagamento" : "Nota")) +
           (e.texto ? "<br>" + esc(e.texto) : "") + "</div>";
@@ -175,12 +194,25 @@
           api("/api/admin/pedidos/" + p.codigo + "/corrida", { item_id: +id, motorista: q("data-mot").value, repasse: q("data-rep").value.trim(), obs: q("data-obs").value }).then(function (x) {
             b.disabled = false;
             if (!x.ok) { q("data-res").innerHTML = '<p class="msg">' + esc({ ja_ofertada: "Este serviço já está com um motorista.", motorista_sem_link: "Esse motorista ainda não tem link de acesso.", repasse: "Valor de repasse inválido.", pedido_cancelado: "Pedido cancelado." }[x.erro] || "Erro: " + x.erro) + "</p>"; return; }
-            var msg = "Olá, " + String(x.nome || "").split(" ")[0] + "! Tem uma corrida para você na Iguaçu Executive Transfer: " + it.servico_nome + ", dia " + dataBr(it.data) + " às " + it.hora + ". Veja os detalhes e aceite ou recuse por aqui:\n" + x.link;
+            var falta = Math.round((p.total - (r.pagamentos || []).filter(function (g) { return g.status === "pago"; }).reduce(function (a, g) { return a + g.valor; }, 0)) * 100) / 100;
+            var msg = "Olá, " + String(x.nome || "").split(" ")[0] + "! Tem uma corrida para você na Iguaçu Executive Transfer: " + it.servico_nome + ", dia " + dataBr(it.data) + " às " + it.hora + "." + (p.pagar_no_dia && falta >= 1 ? " Atenção: cobrar do cliente " + brl(falta) + " em " + FORMAS_DIA[p.pagar_no_dia].toLowerCase() + "." : "") + " Veja os detalhes e aceite ou recuse por aqui:\n" + x.link;
             q("data-res").innerHTML = '<p><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/' + tel55(x.telefone) + "?text=" + encodeURIComponent(msg) + '">Avisar motorista no WhatsApp</a> <button class="btn gh" type="button" data-recarregar>Atualizar</button></p>';
             q("data-res").querySelector("[data-recarregar]").onclick = function () { abrir(p.codigo); };
           });
         };
       });
+      var ndRes = function (x) { if (!x.ok) { d.querySelector("#ndRes").innerHTML = '<p class="msg">' + esc({ valor: "Valor inválido" + (x.restante != null ? ". Falta receber " + brl(x.restante) : "") + "." }[x.erro] || "Erro: " + x.erro) + "</p>"; return false; } abrir(p.codigo); return true; };
+      d.querySelector("#ndSalvar").onclick = function () {
+        var b = this; b.disabled = true;
+        api("/api/admin/pedidos/" + p.codigo + "/no-dia", { acao: "combinar", forma: d.querySelector("#ndForma").value, total: d.querySelector("#ndTotal").value.trim() }).then(function (x) { b.disabled = false; ndRes(x); });
+      };
+      var ndr = d.querySelector("#ndReceber");
+      if (ndr) ndr.onclick = function () {
+        var v = d.querySelector("#ndValor").value.trim(), m = d.querySelector("#ndMetodo").value;
+        if (!confirm("Registrar R$ " + v + " recebido em " + FORMAS_DIA[m].toLowerCase() + "?")) return;
+        ndr.disabled = true;
+        api("/api/admin/pedidos/" + p.codigo + "/no-dia", { acao: "recebido", valor: v, metodo: m }).then(function (x) { ndr.disabled = false; ndRes(x); });
+      };
       d.querySelectorAll("[data-editar]").forEach(function (b) {
         b.onclick = function () {
           var id = b.dataset.editar, q = function (k) { return d.querySelector('[data-ed="' + id + '"][name="' + k + '"]'); }, res = d.querySelector('[data-ed-res="' + id + '"]');
