@@ -3,6 +3,7 @@
 /blog/ /blog/index.html 200
 /en/ /en/index.html 200
 /es/ /es/index.html 200
+/ru/ /ru/index.html 200
 /fr/ /fr/index.html 200
 /parceiros/ /parceiros/index.html 200
 /parceiro/ /parceiro/index.html 200
@@ -157,3 +158,12 @@
 /cms/transfer-executivo-vs-taxi-foz.html /cms/como-pedir-taxi-foz-do-iguacu.html 301
 /cms/quanto-custa-taxi-paraguai-foz.html /passeios/passeio-compras-ciudad-del-este.html 301
 /cms/dicas-viagem-foz-do-iguacu-primeira-vez.html /cms/o-que-fazer-foz-do-iguacu-guia-completo.html 301
+
+# idiomas antigos que o Yandex ainda visita (404) → páginas em inglês
+/ko/transfer-aeroport.html /en/airport-transfer.html 301
+/it/transfer-aeropuerto.html /en/airport-transfer.html 301
+/nl/transfer-aeropuerto.html /en/airport-transfer.html 301
+/nl/vip-taxi-foz-do-iguacu.html /en/vip-taxi-foz-do-iguacu.html 301
+/nl/iguazu-falls-transfer.html /en/iguazu-falls-transfer.html 301
+/it/iguazu-falls-transfer.html /en/iguazu-falls-transfer.html 301
+/it/chutes-iguacu-transfer.html /en/iguazu-falls-transfer.html 301
