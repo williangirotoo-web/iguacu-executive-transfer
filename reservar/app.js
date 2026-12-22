@@ -420,7 +420,7 @@
   }
   /* destino na Argentina digitado num serviço do lado brasileiro: sugere o serviço certo (com travessia da fronteira) */
   var ALT_AR = { "igu-foz": "igu-pi", "igr-foz": "igr-pi" };
-  function ehArgentina(v) { try { v = String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {} return /puerto\s*iguaz|pto\.?\s*iguaz|argentin|lado argentino/i.test(v || ""); }
+  function ehArgentina(v) { try { v = String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {} return /puerto\s*iguaz|pto\.?\s*iguaz|argentin|lado argentino|\barama?ic?\b|loi\s*suites|gran\s*melia|melia\s*iguaz|iguazu\s*grand|mercure\s*iguaz|hotel\s*iru\b|amerian|panoramic|awasi|la\s*cantera|selvaje|\byvy\b|esturion|saint\s*george|jardin\s*de\s*iguaz|jungle\s*lodge|pirayu|grand\s*crucero|marcopolo|hostel\s*inn\s*iguaz|aldea\s*de\s*la\s*selva|falls\s*iguaz|virgin\s*lodge|21\s*oranges|\bmisiones\b|\bigr\b/i.test(v || ""); }
   function avisoAr() {
     var el = $("#r-arwarn"); if (!el || !cur) return false;
     var alt = ALT_AR[cur.servico], ruim = !!alt && ehArgentina(cur.local);
