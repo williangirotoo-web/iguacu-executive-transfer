@@ -34,6 +34,28 @@
   }
   function badge(st) { return '<span class="st st-' + esc(st) + '">' + esc(STATUS[st] || st) + "</span>"; }
 
+  /* lista agrupada por mês da viagem + etiqueta da categoria (só visual, não altera dados) */
+  var CATN = { comum: "Comum", exec: "Executivo", suv: "SUV", sete: "7 Lugares", luxo: "Luxo", van: "Van" };
+  var MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  function catChips(x) {
+    var cs = String(x.categorias || "").split(",").filter(Boolean);
+    var s = cs.map(function (c) { return '<span class="cat cat-' + esc(c) + '">' + esc(CATN[c] || c) + "</span>"; }).join("");
+    if (x.pax_max) s += '<span class="cat cat-pax">' + Number(x.pax_max) + " pax</span>";
+    return s ? '<span class="cats">' + s + "</span>" : "";
+  }
+  function mesDe(iso) { return iso ? new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString().slice(0, 7) : ""; }
+  function listaAgrupada(lista, linha) {
+    if (!(filtro.periodo === "proximos" && !filtro.status && !filtro.q)) return lista.map(linha).join("");
+    var hoje = mesDe(new Date().toISOString()), grupos = {}, out = "";
+    lista.forEach(function (x) { var m = mesDe(x.primeiro_inicio); (grupos[m] = grupos[m] || []).push(x); });
+    Object.keys(grupos).sort().forEach(function (m) {
+      var g = grupos[m], soma = g.reduce(function (t, x) { return t + (Number(x.total) || 0); }, 0);
+      var nome = m ? MESES[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4) : "Sem data";
+      out += '<h3 class="mes' + (m === hoje ? " mes-atual" : "") + '"><span>' + esc(nome) + (m === hoje ? " <em>este mês</em>" : "") + "</span><small>" + g.length + (g.length === 1 ? " viagem" : " viagens") + " · " + brl(soma) + "</small></h3>" + g.map(function (x) { return linha(x); }).join("");
+    });
+    return out;
+  }
+
   function carregar() {
     var p = new URLSearchParams({ periodo: filtro.periodo }); if (filtro.status) p.set("status", filtro.status); if (filtro.q) p.set("q", filtro.q);
     $("#rows").innerHTML = '<p class="msg">Carregando…</p>';
@@ -51,13 +73,13 @@
       var semTaxa = r.pedidos.some(function (x) { return x.semTaxa; });
       var rotulo = filtro.status ? STATUS[filtro.status] : "Todos";
       var periodoTxt = filtro.q ? "na busca" : filtro.periodo === "proximos" && !filtro.status ? "nas próximas viagens" : "em todas as datas";
-      $("#rows").innerHTML = '<div class="soma"><span>' + esc(rotulo) + " · " + r.pedidos.length + " pedido" + (r.pedidos.length === 1 ? "" : "s") + " " + periodoTxt + '</span><span class="soma-v"><span>Bruto <b>' + brl(somaLista) + '</b></span><span>Líquido <b class="liq">' + brl(somaLiq) + "</b>" + (semTaxa ? ' <a href="/admin/ganhos.html#taxas" class="aviso" title="Falta informar a taxa de alguma forma de pagamento">*</a>' : "") + "</span></span></div>" + r.pedidos.map(function (x) {
+      $("#rows").innerHTML = '<div class="soma"><span>' + esc(rotulo) + " · " + r.pedidos.length + " pedido" + (r.pedidos.length === 1 ? "" : "s") + " " + periodoTxt + '</span><span class="soma-v"><span>Bruto <b>' + brl(somaLista) + '</b></span><span>Líquido <b class="liq">' + brl(somaLiq) + "</b>" + (semTaxa ? ' <a href="/admin/ganhos.html#taxas" class="aviso" title="Falta informar a taxa de alguma forma de pagamento">*</a>' : "") + "</span></span></div>" + listaAgrupada(r.pedidos, function (x) {
         // vários trechos: mostra o primeiro e quantos mais (o resumo completo fica no detalhe do pedido)
         var partes = String(x.servicos || "").split(" + ").filter(Boolean), resumo = partes[0] || "";
         if (partes.length > 1) resumo += " + " + (partes.length - 1) + " trecho" + (partes.length > 2 ? "s" : "");
         return '<div class="row" data-cod="' + esc(x.codigo) + '"><div class="when"><b>' + esc(quandoViagem(x.primeiro_inicio)) + "</b><small>" + esc(x.codigo) + "</small></div>" +
-          "<div><b>" + esc(x.nome) + '</b><div class="svc" title="' + esc(x.servicos) + '">' + (x.parceiro ? "Parceiro: " + esc(x.parceiro) + " · " : "") + esc(resumo) + '</div></div><div class="tel">' + esc(x.telefone) + '</div><div class="val"><b>' + brl(x.total) + '</b></div><div class="stc">' + badge(x.status) + tagNoDia(x) + "</div></div>";
-      }).join("");
+          "<div><b>" + esc(x.nome) + "</b>" + catChips(x) + '<div class="svc" title="' + esc(x.servicos) + '">' + (x.parceiro ? "Parceiro: " + esc(x.parceiro) + " · " : "") + esc(resumo) + '</div></div><div class="tel">' + esc(x.telefone) + '</div><div class="val"><b>' + brl(x.total) + '</b></div><div class="stc">' + badge(x.status) + tagNoDia(x) + "</div></div>";
+      });
     }).catch(function (e) { if (e.message === "401") semAcesso(); else $("#rows").innerHTML = '<p class="msg">Erro ao carregar. Tente de novo.</p>'; });
   }
 

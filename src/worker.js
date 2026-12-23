@@ -1257,7 +1257,9 @@ async function admin(req, env, url) {
       (SELECT COALESCE(empresa, responsavel) FROM parceiros pa WHERE pa.id = p.parceiro_id) AS parceiro,
       (SELECT MIN(inicio_utc) FROM itens i WHERE i.pedido_id = p.id) AS primeiro_inicio,
       (SELECT COUNT(*) FROM itens i WHERE i.pedido_id = p.id) AS n_itens,
-      (SELECT group_concat(servico_nome, ' + ') FROM itens i WHERE i.pedido_id = p.id) AS servicos
+      (SELECT group_concat(servico_nome, ' + ') FROM itens i WHERE i.pedido_id = p.id) AS servicos,
+      (SELECT group_concat(DISTINCT categoria) FROM itens i WHERE i.pedido_id = p.id) AS categorias,
+      (SELECT MAX(pax) FROM itens i WHERE i.pedido_id = p.id) AS pax_max
       FROM pedidos p ${where.length ? "WHERE " + where.join(" AND ") : ""}
       ORDER BY ${soProximos ? "primeiro_inicio ASC" : "p.criado_em DESC"} LIMIT 300`;
     const { results } = await env.DB.prepare(sql).bind(...args).all();
