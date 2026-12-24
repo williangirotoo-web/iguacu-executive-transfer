@@ -197,5 +197,6 @@ document.addEventListener("click",function(e){var a=e.target.closest&&e.target.c
 function n(t){return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
 function f(){var t=n(q.value.trim()),tot=0;document.querySelectorAll(".bl-sec").forEach(function(sec){var h=sec.querySelector("h2").textContent,vis=0;var okc=!cat||h===cat;sec.querySelectorAll(".bl-card").forEach(function(c){var ok=okc&&(!t||n(c.textContent).indexOf(t)>-1);c.style.display=ok?"":"none";if(ok)vis++});sec.style.display=vis?"":"none";tot+=vis});cnt.textContent=tot+(tot==1?" artigo":" artigos");vz.style.display=tot?"none":"block"}
 q.addEventListener("input",f);document.querySelectorAll(".bl-chip").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".bl-chip").forEach(function(x){x.classList.remove("on")});b.classList.add("on");cat=b.dataset.cat;f()})});f()})();</script>
+<script src="/js/idiomas.js" defer></script>
 </body>
 </html>
