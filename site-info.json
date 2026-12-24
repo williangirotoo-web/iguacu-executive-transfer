@@ -1,0 +1,17 @@
+{
+  "_como_usar": "Edite este arquivo e faça push. google: coloque a nota e o número de avaliações do Google (deixe nota null para esconder o selo). avisos: cada aviso aparece numa faixa no topo da home e do guia; para tirar, apague o aviso ou coloque ativo false.",
+  "google": {
+    "nota": null,
+    "avaliacoes": null,
+    "link": "https://www.google.com/search?q=Igua%C3%A7u+Executive+Transfer+Foz+do+Igua%C3%A7u"
+  },
+  "avisos": [
+    {
+      "ativo": false,
+      "texto": "Exemplo: Garganta do Diabo (lado brasileiro) fechada hoje por causa da cheia do rio.",
+      "texto_en": "",
+      "texto_es": "",
+      "ate": "2026-12-31"
+    }
+  ]
+}
