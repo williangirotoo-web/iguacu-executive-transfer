@@ -44,6 +44,8 @@
     return s ? '<span class="cats">' + s + "</span>" : "";
   }
   function mesDe(iso) { return iso ? new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString().slice(0, 7) : ""; }
+  function lucroDe(x) { return x.custo_motorista == null ? null : Math.round(((x.liquido != null ? Number(x.liquido) : Number(x.total) || 0) - Number(x.custo_motorista)) * 100) / 100; }
+  function lucroTag(x) { var l = lucroDe(x); return l == null ? "" : '<small class="luc' + (l < 0 ? " neg" : "") + '">Lucro ' + brl(l) + "</small>"; }
   function listaAgrupada(lista, linha) {
     if (!(filtro.periodo === "proximos" && !filtro.status && !filtro.q)) return lista.map(linha).join("");
     var hoje = mesDe(new Date().toISOString()), grupos = {}, out = "";
@@ -51,7 +53,7 @@
     Object.keys(grupos).sort().forEach(function (m) {
       var g = grupos[m], soma = g.reduce(function (t, x) { return t + (Number(x.total) || 0); }, 0);
       var nome = m ? MESES[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4) : "Sem data";
-      out += '<h3 class="mes' + (m === hoje ? " mes-atual" : "") + '"><span>' + esc(nome) + (m === hoje ? " <em>este mês</em>" : "") + "</span><small>" + g.length + (g.length === 1 ? " viagem" : " viagens") + " · " + brl(soma) + "</small></h3>" + g.map(function (x) { return linha(x); }).join("");
+      out += '<h3 class="mes' + (m === hoje ? " mes-atual" : "") + '"><span>' + esc(nome) + (m === hoje ? " <em>este mês</em>" : "") + "</span><small>" + g.length + (g.length === 1 ? " viagem" : " viagens") + " · " + brl(soma) + (function () { var c = g.filter(function (x) { return x.custo_motorista != null; }); if (!c.length) return ""; var l = c.reduce(function (t, x) { return t + lucroDe(x); }, 0); return " · <b class=\"luc-m\">lucro " + brl(l) + "</b>" + (c.length < g.length ? " (" + (g.length - c.length) + " sem custo)" : ""); })() + "</small></h3>" + g.map(function (x) { return linha(x); }).join("");
     });
     return out;
   }
@@ -78,7 +80,7 @@
         var partes = String(x.servicos || "").split(" + ").filter(Boolean), resumo = partes[0] || "";
         if (partes.length > 1) resumo += " + " + (partes.length - 1) + " trecho" + (partes.length > 2 ? "s" : "");
         return '<div class="row" data-cod="' + esc(x.codigo) + '"><div class="when"><b>' + esc(quandoViagem(x.primeiro_inicio)) + "</b><small>" + esc(x.codigo) + "</small></div>" +
-          "<div><b>" + esc(x.nome) + "</b>" + catChips(x) + '<div class="svc" title="' + esc(x.servicos) + '">' + (x.parceiro ? "Parceiro: " + esc(x.parceiro) + " · " : "") + esc(resumo) + '</div></div><div class="tel">' + esc(x.telefone) + '</div><div class="val"><b>' + brl(x.total) + '</b></div><div class="stc">' + badge(x.status) + tagNoDia(x) + "</div></div>";
+          "<div><b>" + esc(x.nome) + "</b>" + catChips(x) + '<div class="svc" title="' + esc(x.servicos) + '">' + (x.parceiro ? "Parceiro: " + esc(x.parceiro) + " · " : "") + esc(resumo) + '</div></div><div class="tel">' + esc(x.telefone) + '</div><div class="val"><b>' + brl(x.total) + "</b>" + lucroTag(x) + '</div><div class="stc">' + badge(x.status) + tagNoDia(x) + "</div></div>";
       });
     }).catch(function (e) { if (e.message === "401") semAcesso(); else $("#rows").innerHTML = '<p class="msg">Erro ao carregar. Tente de novo.</p>'; });
   }
@@ -117,6 +119,13 @@
     if (!x.pagar_no_dia || x.status === "cancelada") return "";
     var falta = Math.round((Number(x.total) - Number(x.pago || 0)) * 100) / 100;
     return falta >= 1 ? '<div style="margin-top:4px"><span class="st" style="background:#2e7d32;color:#fff">' + esc(FORMAS_DIA[x.pagar_no_dia] || "") + " no dia · " + brl(falta) + "</span></div>" : "";
+  }
+  function blocoCusto(r) {
+    var p = r.pedido, liq = p.liquido != null ? Number(p.liquido) : Number(p.total) || 0, c = p.custo_motorista;
+    var h = "<h3>Custo do motorista e lucro</h3>";
+    if (c != null) { var l = Math.round((liq - c) * 100) / 100; h += '<p class="tot">Recebido ' + brl(liq) + " − motorista " + brl(c) + ' = <b style="color:' + (l < 0 ? "#e57373" : "#81c784") + '">lucro ' + brl(l) + "</b></p>"; }
+    h += '<div class="ofr">Paguei ao motorista: <input id="cmValor" inputmode="decimal" style="width:110px" placeholder="ex.: 80" value="' + (c != null ? esc(String(c).replace(".", ",")) : "") + '"> <input id="cmObs" style="width:200px" placeholder="Quem fez (opcional)" value="' + esc(p.custo_motorista_obs || "") + '"> <button class="btn mini" id="cmSalvar" type="button">Salvar</button></div>';
+    return h + '<p class="svc">Digite quanto você paga ao motorista por este serviço. O lucro é o valor recebido (já sem as taxas) menos esse custo. Deixe vazio para apagar.</p><div id="cmRes"></div>';
   }
   function blocoNoDia(r) {
     var p = r.pedido, pago = (r.pagamentos || []).filter(function (x) { return x.status === "pago"; }).reduce(function (a, x) { return a + x.valor; }, 0);
@@ -181,7 +190,7 @@
           (it.dias ? "<span>Diárias</span><span>" + esc(it.dias) + "</span>" : "") + (it.data_especial ? "<span>Data especial</span><span>sim (+5%)</span>" : "") +
           "<span>Valor</span><span><b>" + brl(it.valor) + "</b> · " + (it.modo === "total" ? "100% na reserva" : "sinal: " + brl(it.valor_agora)) + "</span></div>" + blocoEditar(it) + blocoMotorista(it, r.corridas || [], mots, p) + "</div>";
       }).join("");
-      h += blocoNoDia(r) + blocoPagamento(r);
+      h += blocoCusto(r) + blocoNoDia(r) + blocoPagamento(r);
       h += '<h3>Histórico</h3>' + r.eventos.map(function (e) {
         return '<div class="ev"><b>' + esc(quando(e.em)) + "</b> · " + esc(e.autor || "") + " · " + (e.tipo === "status" ? esc(STATUS[e.status_de] || e.status_de) + " → " + esc(STATUS[e.status_para] || e.status_para) : esc(e.tipo === "criado" ? "Pedido criado" : e.tipo === "corrida" ? "Motorista" : e.tipo === "pagamento" ? "Pagamento" : "Nota")) +
           (e.texto ? "<br>" + esc(e.texto) : "") + "</div>";
@@ -224,6 +233,10 @@
         };
       });
       var ndRes = function (x) { if (!x.ok) { d.querySelector("#ndRes").innerHTML = '<p class="msg">' + esc({ valor: "Valor inválido" + (x.restante != null ? ". Falta receber " + brl(x.restante) : "") + "." }[x.erro] || "Erro: " + x.erro) + "</p>"; return false; } abrir(p.codigo); return true; };
+      d.querySelector("#cmSalvar").onclick = function () {
+        var b = this; b.disabled = true;
+        api("/api/admin/pedidos/" + p.codigo + "/custo", { valor: d.querySelector("#cmValor").value.trim(), obs: d.querySelector("#cmObs").value.trim() }).then(function (x) { b.disabled = false; if (!x.ok) { d.querySelector("#cmRes").innerHTML = '<p class="msg">' + (x.erro === "valor" ? "Valor inválido." : "Erro: " + esc(x.erro)) + "</p>"; return; } abrir(p.codigo); });
+      };
       d.querySelector("#ndSalvar").onclick = function () {
         var b = this; b.disabled = true;
         api("/api/admin/pedidos/" + p.codigo + "/no-dia", { acao: "combinar", forma: d.querySelector("#ndForma").value, total: d.querySelector("#ndTotal").value.trim() }).then(function (x) { b.disabled = false; ndRes(x); });

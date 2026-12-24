@@ -123,6 +123,9 @@ async function prepararBanco(env) {
   if (!cols.includes("taxa_pagamento")) await env.DB.prepare("ALTER TABLE pedidos ADD COLUMN taxa_pagamento REAL").run();
   // pagamento combinado para o dia do serviço (dinheiro, Pix ou cartão na maquininha, direto ao motorista)
   if (!cols.includes("pagar_no_dia")) await env.DB.prepare("ALTER TABLE pedidos ADD COLUMN pagar_no_dia TEXT").run();
+  // quanto foi pago ao motorista/parceiro pelo serviço (para calcular o lucro)
+  if (!cols.includes("custo_motorista")) await env.DB.prepare("ALTER TABLE pedidos ADD COLUMN custo_motorista REAL").run();
+  if (!cols.includes("custo_motorista_obs")) await env.DB.prepare("ALTER TABLE pedidos ADD COLUMN custo_motorista_obs TEXT").run();
   if (!colsItens.includes("malas_bordo")) await env.DB.prepare("ALTER TABLE itens ADD COLUMN malas_bordo INTEGER").run();
   if (!colsItens.includes("mochilas")) await env.DB.prepare("ALTER TABLE itens ADD COLUMN mochilas INTEGER").run();
   // cupom de influenciador/parceiro: a reserva com esse cupom gera comissão para o parceiro
@@ -1252,7 +1255,7 @@ async function admin(req, env, url) {
     // "Próximas viagens" só filtra a lista geral: com uma situação escolhida (Concluída, Cancelada...) ou buscando, mostra todas as datas
     const soProximos = per === "proximos" && !q && !(st && STATUS.includes(st));
     if (soProximos) { where.push("(SELECT MAX(inicio_utc) FROM itens i WHERE i.pedido_id = p.id) >= ?"); args.push(new Date(Date.now() - 12 * 3600e3).toISOString()); }
-    const sql = `SELECT p.id, p.codigo, p.status, p.criado_em, p.nome, p.telefone, p.email, p.total, p.valor_agora, p.idioma, p.pagar_no_dia,
+    const sql = `SELECT p.id, p.codigo, p.status, p.criado_em, p.nome, p.telefone, p.email, p.total, p.valor_agora, p.idioma, p.pagar_no_dia, p.custo_motorista,
       (SELECT COALESCE(SUM(valor), 0) FROM pagamentos pg WHERE pg.pedido_id = p.id AND pg.status = 'pago') AS pago,
       (SELECT COALESCE(empresa, responsavel) FROM parceiros pa WHERE pa.id = p.parceiro_id) AS parceiro,
       (SELECT MIN(inicio_utc) FROM itens i WHERE i.pedido_id = p.id) AS primeiro_inicio,
@@ -1279,6 +1282,7 @@ async function admin(req, env, url) {
         FROM corridas c JOIN parceiros pa ON pa.id = c.parceiro_id WHERE c.pedido_id = ? ORDER BY c.id`).bind(p.id).all()).results;
       delete p.token; delete p.ip_hash;
       const pagamentos = (await env.DB.prepare("SELECT id, provedor, descricao, valor, url, status, criado_em, pago_em, valor_pago, metodo, parcelas, recibo_url FROM pagamentos WHERE pedido_id = ? ORDER BY id").bind(p.id).all()).results;
+      try { const lq = await liquidoDosPedidos(env, [p.id]); const l = lq[p.id]; p.liquido = Math.round(((Number(p.total) || 0) - (l ? l.taxa : 0)) * 100) / 100; } catch (e) { console.error("liquido", e && e.message); }
       return json({ ok: true, pedido: p, itens, eventos, parceiro: parc, corridas, pagamentos, pagamentoOnline: !!env.INFINITEPAY_HANDLE || temPayPal(env), infinitepay: !!env.INFINITEPAY_HANDLE, paypal: temPayPal(env) });
     }
     if (req.method === "POST" && partes[2] === "status") {
@@ -1331,6 +1335,18 @@ async function admin(req, env, url) {
       return json({ ok: true, link: url.origin + "/motorista/", telefone: mot.telefone, nome: mot.responsavel });
     }
     // pagamento no dia: combinar a forma (dinheiro, Pix, cartão) e o valor final, ou registrar o que o motorista recebeu
+    if (req.method === "POST" && partes[2] === "custo") {
+      let b; try { b = await lerJson(req, 2000); } catch { return erro("json_invalido"); }
+      const t = String(b.valor == null ? "" : b.valor).trim();
+      let v = null;
+      if (t !== "") { v = Number(t.replace(/\./g, "").replace(",", ".")); if (!(Number.isFinite(v) && v >= 0 && v < 1e6)) return erro("valor"); v = Math.round(v * 100) / 100; }
+      const obs = String(b.obs || "").trim().slice(0, 200) || null, now = agoraIso();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE pedidos SET custo_motorista = ?, custo_motorista_obs = ?, atualizado_em = ? WHERE id = ?").bind(v, obs, now, p.id),
+        env.DB.prepare("INSERT INTO eventos (pedido_id, em, tipo, autor, texto) VALUES (?,?,?,?,?)").bind(p.id, now, "custo", user.email, v == null ? "Custo do motorista removido" : "Custo do motorista: R$ " + v.toFixed(2).replace(".", ",") + (obs ? " (" + obs + ")" : "")),
+      ]);
+      return json({ ok: true });
+    }
     if (req.method === "POST" && partes[2] === "no-dia") {
       let b; try { b = await lerJson(req, 2000); } catch { return erro("json_invalido"); }
       const FORMAS = { dinheiro: "dinheiro", pix: "Pix", cartao: "cartão na maquininha" };
