@@ -7,7 +7,7 @@
   },
   "avisos": [
     {
-      "ativo": true,
+      "ativo": false,
       "texto": "Lado argentino: o circuito da Garganta do Diabo está fechado desde agosto de 2026, sem data para reabrir. Os outros circuitos funcionam normalmente. No lado brasileiro, a passarela está aberta.",
       "texto_en": "Argentine side: the Devil's Throat walkway has been closed since August 2026, with no reopening date. All other trails are open. On the Brazilian side, the walkway is open.",
       "texto_es": "Lado argentino: el circuito Garganta del Diablo está cerrado desde agosto de 2026, sin fecha de reapertura. Los demás circuitos funcionan con normalidad. En el lado brasileño, la pasarela está abierta.",
