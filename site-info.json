@@ -12,6 +12,24 @@
       "texto_en": "Argentine side: the Devil's Throat walkway has been closed since August 2026, with no reopening date. All other trails are open. On the Brazilian side, the walkway is open.",
       "texto_es": "Lado argentino: el circuito Garganta del Diablo está cerrado desde agosto de 2026, sin fecha de reapertura. Los demás circuitos funcionan con normalidad. En el lado brasileño, la pasarela está abierta.",
       "ate": "2027-01-31"
+    },
+    {
+      "ativo": true,
+      "estilo": "festa",
+      "de": "2026-12-24",
+      "ate": "2026-12-26",
+      "texto": "🎄 Feliz Natal! A Iguaçu Executive Transfer deseja boas festas a todos · Merry Christmas and happy holidays! 🎄",
+      "texto_en": "🎄 Merry Christmas! Iguaçu Executive Transfer wishes you happy holidays · Feliz Natal! 🎄",
+      "texto_es": "🎄 ¡Feliz Navidad! Iguaçu Executive Transfer les desea felices fiestas · Merry Christmas! 🎄"
+    },
+    {
+      "ativo": true,
+      "estilo": "festa",
+      "de": "2026-12-27",
+      "ate": "2027-01-02",
+      "texto": "🎆 Feliz Ano Novo! Um 2027 cheio de boas viagens · Happy New Year! 🎆",
+      "texto_en": "🎆 Happy New Year! Wishing you a 2027 full of great trips · Feliz Ano Novo! 🎆",
+      "texto_es": "🎆 ¡Feliz Año Nuevo! Que 2027 esté lleno de buenos viajes · Happy New Year! 🎆"
     }
   ]
 }

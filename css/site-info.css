@@ -5,3 +5,4 @@ body:has(.nav) .si-aviso{margin-top:72px}
 .si-g{display:inline-flex;gap:10px;align-items:center;padding:8px 16px;border:1px solid rgba(255,255,255,.25);border-radius:40px;background:rgba(10,10,10,.45);backdrop-filter:blur(6px);color:#fff;text-decoration:none;font-size:.9rem}
 .si-gg{width:22px;height:22px;border-radius:50%;background:#fff;color:#4285f4;display:grid;place-items:center;font-weight:800;font-size:.8rem}
 .si-st{color:#fbbc04;letter-spacing:2px}
+.si-aviso.si-festa{background:linear-gradient(90deg,#7a0f14,#b3121b 50%,#7a0f14);color:#fff7e0;border-bottom:2px solid #d4af37;font-size:.95rem;letter-spacing:.02em}
