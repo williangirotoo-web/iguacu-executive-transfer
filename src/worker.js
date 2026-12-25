@@ -895,6 +895,8 @@ async function ppCriarPedido(env, order_nsu, desc, valor, retorno, cancelar, idi
     body: JSON.stringify({ intent: "CAPTURE",
       purchase_units: [{ reference_id: order_nsu, custom_id: order_nsu, description: desc.slice(0, 120), amount: { currency_code: "BRL", value: valor.toFixed(2) } }],
       payment_source: { paypal: { experience_context: { brand_name: "Iguaçu Executive Transfer", user_action: "PAY_NOW", shipping_preference: "NO_SHIPPING",
+        // estrangeiros: abre direto o formulário de cartão (sem exigir conta PayPal)
+        landing_page: "GUEST_CHECKOUT",
         locale: idioma === "es" ? "es-AR" : idioma === "en" ? "en-US" : "pt-BR", return_url: retorno, cancel_url: cancelar } } } }) });
   const d = await r.json().catch(() => ({}));
   const link = (d.links || []).find((l) => l.rel === "payer-action" || l.rel === "approve");
