@@ -465,7 +465,7 @@
     if (s.espera || s.tipo === "diaria") f += field(t("horasExtras"), num("horasExtras", cur.horasExtras, 0, 8));
     f += '<div class="r-row">' + field(t("cadeirinhas", { v: cfg.cadeirinha.valor }), num("cadeirinhas", cur.cadeirinhas, 0, 3)) +
       '<label class="r-chk r-chk-in"><input type="checkbox" name="pet"> <span>' + esc(t("pet")) + "</span></label></div>";
-    f += field(t("obsItem"), '<textarea name="obs" rows="2" maxlength="300" placeholder="' + esc(t("obsPh")) + '">' + esc(cur.obs || "") + '</textarea>');
+    f += field(t("obsItem"), '<textarea name="obs" rows="3" maxlength="1000" placeholder="' + esc(t("obsPh")) + '">' + esc(cur.obs || "") + '</textarea>');
     f += "</section>";
     var info = [];
     info.push(esc(t("cadNota")));

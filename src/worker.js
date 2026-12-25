@@ -1049,7 +1049,7 @@ async function adminComissoes(req, env, url, user, partes) {
     if (!results.length) return erro("nada_a_pagar");
     const ref = tokenHex(), now = agoraIso();
     const valor = Math.round(results.reduce((a, x) => a + comissaoDe(x.total, pct), 0) * 100) / 100;
-    const obs = String(b.obs || "").trim().slice(0, 300) || null;
+    const obs = String(b.obs || "").trim().slice(0, 1000) || null;
     const ops = [env.DB.prepare("INSERT INTO comissoes_pagas (ref, parceiro_id, mes, valor, n_pedidos, pct, pago_em, autor, obs) VALUES (?,?,?,?,?,?,?,?,?)").bind(ref, pa.id, b.mes, valor, results.length, pct, now, user.email, obs)];
     for (const x of results) ops.push(env.DB.prepare("UPDATE pedidos SET comissao_paga_id = (SELECT id FROM comissoes_pagas WHERE ref = ?), comissao_valor = ? WHERE id = ? AND comissao_paga_id IS NULL").bind(ref, comissaoDe(x.total, pct), x.id));
     await env.DB.batch(ops);
@@ -1328,7 +1328,7 @@ async function admin(req, env, url) {
       if (ativa) return erro("ja_ofertada");
       let repasse = b.repasse === "" || b.repasse == null ? null : Number(String(b.repasse).replace(",", "."));
       if (repasse != null && !(repasse >= 0 && repasse <= 100000)) return erro("repasse");
-      const obs = String(b.obs || "").trim().slice(0, 300) || null, now = agoraIso();
+      const obs = String(b.obs || "").trim().slice(0, 1000) || null, now = agoraIso();
       await env.DB.batch([
         env.DB.prepare("INSERT INTO corridas (pedido_id, item_id, parceiro_id, status, repasse, obs, criado_em, autor) VALUES (?,?,?,?,?,?,?,?)").bind(p.id, item.id, mot.id, "ofertada", repasse, obs, now, user.email),
         env.DB.prepare("INSERT INTO eventos (pedido_id, em, tipo, autor, texto) VALUES (?,?,?,?,?)").bind(p.id, now, "corrida", user.email,
