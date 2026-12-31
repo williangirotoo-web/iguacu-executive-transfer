@@ -38,3 +38,4 @@
 
 /* celular: campos com 16px para o iPhone não dar zoom ao tocar */
 @media (max-width:900px){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+/* menu com Vans e Onibus: cabe em telas menores */.nav .logo{flex-shrink:0}.nav .nav-links>a,.nav .nav-links .nav-dd-btn{white-space:nowrap}@media (max-width:1440px){.nav .nav-links{gap:26px}}@media (max-width:1240px){.nav .nav-links{gap:16px}.nav .nav-links>a,.nav .nav-links .nav-dd-btn{letter-spacing:.08em}}@media (max-width:1080px){.nav .nav-links{gap:11px}.nav .nav-links>a,.nav .nav-links .nav-dd-btn{font-size:.6rem;letter-spacing:.03em}.nav .nav-links .nav-cta{padding-left:12px;padding-right:12px}}
